@@ -7,11 +7,18 @@ permissions:
 jobs:
   verify-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Test with race detector
         run: |
-          docker run --rm -v "$PWD:/src" -w /src golang:1.26 sh -c 'go test -race ./... && go vet ./...'
+          timeout 480 docker run --rm -v "$PWD:/src" -w /src golang:1.26 sh -c 'go test -race ./... && go vet ./...'
+      - name: Isolated MQTT alarm delivery, retry and restart
+        run: |
+          printf 'listener 1883\nallow_anonymous true\npersistence false\n' > /tmp/imou-mosquitto.conf
+          docker run -d --name imou-qa-broker --network host -v /tmp/imou-mosquitto.conf:/mosquitto/config/mosquitto.conf:ro eclipse-mosquitto:2
+          docker run --rm --network host -v "$PWD:/src" -w /src -e IMOU_QA_MQTT_BROKER=tcp://127.0.0.1:1883 golang:1.26 go test -race -run TestIsolatedMQTTAlarmDelivery -v .
+          docker stop imou-qa-broker
       - name: Check private repository and package scope
         env:
           GH_TOKEN: ${{ github.token }}

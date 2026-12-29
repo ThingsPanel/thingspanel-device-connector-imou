@@ -30,8 +30,12 @@
 
 上游模块：<https://github.com/ThingsPanel/device-connector-sdk-go/tree/v1.1.0>
 
-本地缓存模块没有发现 LICENSE、COPYING 或 NOTICE 文件，GitHub License API 也没有返回可核验的许可元数据。再分发许可待 SDK 权利方确认。在确认前，不应声称该 SDK 为开源或将其许可归类为 MIT/Apache-2.0。连接器镜像包含该 SDK 编译结果，因此公开镜像的再分发权也需要一并确认。
+GitHub API 显示当前公开 `main` 分支的许可为 Apache-2.0，commit `01080bb994fe7c1f882da1a1d90f127b42854413`。固定 tag `v1.1.0` 的 commit `fa39f24ea7bdcbe781029ec515713e7804250134` 不包含许可文件；模块缓存源码与当前 main 的逐路径哈希也有差异。许可证据和哈希清单见 [license evidence](docs/license-evidence.md)。因此，本项目不将 Apache-2.0 归类套用到 v1.1.0。项目发起人授权本任务使用该依赖并构建内部私有镜像，未授权 SDK 源码或 SDK 衍生内容公开再分发。连接器镜像公开前仍须取得固定版本的明确许可证据。
 
 ## Imou API 文档与品牌
 
 实现依据公开的 Imou Open Platform API 文档独立编写。本连接器不附带 Imou SDK、同类开源连接器代码、官方示例代码或 Imou 品牌资产。设备/API 兼容说明不表示 Imou 背书。使用 Imou 服务仍受服务方账户资格、API 条款和商标规则约束。
+
+## Go 标准库
+
+镜像中的连接器二进制包含 Go 标准库。Docker 构建会把所用 Go 发行版的原始 LICENSE 放入 `/usr/share/licenses/imou/GO-LICENSE`，保留标准库的 BSD 许可与版权声明。Go 工具链本身不随运行时镜像分发。
