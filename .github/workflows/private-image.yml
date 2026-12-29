@@ -1,4 +1,4 @@
-name: Verify and publish private image
+name: Verify and publish licensed image
 on:
   workflow_dispatch:
 permissions:
@@ -19,11 +19,10 @@ jobs:
           docker run -d --name imou-qa-broker --network host -v /tmp/imou-mosquitto.conf:/mosquitto/config/mosquitto.conf:ro eclipse-mosquitto:2
           docker run --rm --network host -v "$PWD:/src" -w /src -e IMOU_QA_MQTT_BROKER=tcp://127.0.0.1:1883 golang:1.26 go test -race -run TestIsolatedMQTTAlarmDelivery -v .
           docker stop imou-qa-broker
-      - name: Check private repository and package scope
+      - name: Check package scope
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(gh api repos/$GITHUB_REPOSITORY --jq .private)" = true
           if visibility=$(gh api orgs/ThingsPanel/packages/container/thingspanel-device-connector-imou --jq .visibility 2>package-check.err); then
             test "$visibility" = private
           else
@@ -36,20 +35,37 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker buildx build --platform linux/amd64,linux/arm64 --tag ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.0 --label org.opencontainers.image.source=https://github.com/ThingsPanel/thingspanel-device-connector-imou --label org.opencontainers.image.revision="$GITHUB_SHA" --provenance=true --sbom=true --metadata-file image-metadata.json --push .
+          docker buildx build --platform linux/amd64,linux/arm64 --tag ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1 --label org.opencontainers.image.source=https://github.com/ThingsPanel/thingspanel-device-connector-imou --label org.opencontainers.image.revision="$GITHUB_SHA" --provenance=true --sbom=true --metadata-file image-metadata.json --push .
           gh api orgs/ThingsPanel/packages/container/thingspanel-device-connector-imou --jq '{name,visibility,package_type}' > package-visibility.json
           test "$(jq -r .visibility package-visibility.json)" = private
-          docker buildx imagetools inspect ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.0 > image-inspect.txt
+          docker buildx imagetools inspect ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1 > image-inspect.txt
+      - name: Export licensed offline images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          digest=$(jq -r '."containerimage.digest"' image-metadata.json)
+          for arch in amd64 arm64; do
+            docker pull --platform linux/$arch ghcr.io/thingspanel/thingspanel-device-connector-imou@$digest
+            docker tag ghcr.io/thingspanel/thingspanel-device-connector-imou@$digest imou-offline:$arch
+            test "$(docker image inspect imou-offline:$arch --format '{{.Architecture}}')" = "$arch"
+            docker image inspect imou-offline:$arch --format '{"id":{{json .Id}},"architecture":{{json .Architecture}},"os":{{json .Os}}}' > image-$arch.json
+            docker save imou-offline:$arch | gzip -1 > imou-0.1.1-linux-$arch.tar.gz
+          done
+          sha256sum imou-0.1.1-linux-*.tar.gz > SHA256SUMS
       - name: Non-root read-only container smoke test
         run: |
-          docker pull ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.0
-          docker run -d --name imou-ci --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=16m --network none -e CONNECTOR_SERVICE_IDENTIFIER=imou -e CONNECTOR_INSTANCE_ID=imou-ci ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.0
+          docker pull ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1
+          docker pull --platform linux/amd64 ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1
+          docker run -d --name imou-ci --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=16m --network none -e CONNECTOR_SERVICE_IDENTIFIER=imou -e CONNECTOR_INSTANCE_ID=imou-ci ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1
           for attempt in 1 2 3 4 5; do
             if docker exec imou-ci wget -qO- http://127.0.0.1:9001/health > health.json; then break; fi
             sleep 2
           done
           test "$(jq -r .serviceIdentifier health.json)" = imou
           test "$(docker exec imou-ci id -u)" = 10001
+          docker exec imou-ci test -s /usr/share/licenses/imou/dependencies/sdk-LICENSE
+          docker exec imou-ci grep -q fa39f24ea7bdcbe781029ec515713e7804250134 /usr/share/licenses/imou/dependencies/sdk-LICENSE_SCOPE.md
+          docker exec imou-ci sha256sum /usr/share/licenses/imou/dependencies/sdk-LICENSE /usr/share/licenses/imou/dependencies/sdk-LICENSE_SCOPE.md > sdk-license-in-image.txt
           docker restart imou-ci
           for attempt in 1 2 3 4 5; do
             if docker exec imou-ci wget -qO- http://127.0.0.1:9001/health > health-after-restart.json; then break; fi
@@ -61,7 +77,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: imou-private-image-evidence
+          name: imou-licensed-image-evidence
           path: |
             image-metadata.json
             image-inspect.txt
@@ -69,3 +85,9 @@ jobs:
             health.json
             health-after-restart.json
             container-smoke.log
+            sdk-license-in-image.txt
+            image-amd64.json
+            image-arm64.json
+            imou-0.1.1-linux-amd64.tar.gz
+            imou-0.1.1-linux-arm64.tar.gz
+            SHA256SUMS

@@ -30,7 +30,9 @@
 
 上游模块：<https://github.com/ThingsPanel/device-connector-sdk-go/tree/v1.1.0>
 
-GitHub API 显示当前公开 `main` 分支的许可为 Apache-2.0，commit `01080bb994fe7c1f882da1a1d90f127b42854413`。固定 tag `v1.1.0` 的 commit `fa39f24ea7bdcbe781029ec515713e7804250134` 不包含许可文件；模块缓存源码与当前 main 的逐路径哈希也有差异。许可证据和哈希清单见 [license evidence](docs/license-evidence.md)。因此，本项目不将 Apache-2.0 归类套用到 v1.1.0。项目发起人授权本任务使用该依赖并构建内部私有镜像，未授权 SDK 源码或 SDK 衍生内容公开再分发。连接器镜像公开前仍须取得固定版本的明确许可证据。
+许可：Apache License, Version 2.0。官方固定 commit `01080bb994fe7c1f882da1a1d90f127b42854413` 的 [LICENSE_SCOPE.md](https://github.com/ThingsPanel/device-connector-sdk-go/blob/01080bb994fe7c1f882da1a1d90f127b42854413/LICENSE_SCOPE.md) 明确将授权追溯适用于 `v1.1.0`、commit `fa39f24ea7bdcbe781029ec515713e7804250134` 的 ThingsPanel 所有材料。旧模块归档未附许可文件；再分发时必须随 SDK 及其既有 notices 附上这份授权范围声明和完整 Apache-2.0 LICENSE。
+
+本发行材料原文副本：[SDK LICENSE](licenses/sdk-LICENSE)、[SDK 授权范围](licenses/sdk-LICENSE_SCOPE.md)。保留版权及适用专利、商标、归属和第三方 notices；修改 SDK 文件时标注变更。SDK 的 Apache-2.0 不覆盖本连接器其他独立组件或第三方依赖，不授予商标权。本连接器原创材料继续 MIT。完整证据和旧镜像补件要求见 [许可证据](docs/license-evidence.md)。
 
 ## Imou API 文档与品牌
 

@@ -4,7 +4,7 @@ metadata:
   name: imou
   displayName: "乐橙云接入"
   connectorKey: imou
-  version: "0.1.0"
+  version: "0.1.1"
 spec:
   image: ghcr.io/thingspanel/thingspanel-device-connector-imou@sha256:6bc35264e7871d5e6f824226c0bb682950752bc1cf721db55a8cb7b68a6355c9
   httpPort: 9001

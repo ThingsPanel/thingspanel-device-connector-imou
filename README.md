@@ -64,7 +64,7 @@ Content-Type: application/json
 go test -race ./...
 go vet ./...
 go build .
-docker build -t imou:0.1.0 .
+docker build -t imou:0.1.1 .
 ```
 
 [官方接口与字段依据](docs/api-contract.md) · [消息消费设计](docs/events.md) · [许可证据](docs/license-evidence.md) · [部署与发布材料](docs/install-and-publish.md)
