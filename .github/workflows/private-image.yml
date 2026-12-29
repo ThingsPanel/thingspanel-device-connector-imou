@@ -44,12 +44,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           digest=$(jq -r '."containerimage.digest"' image-metadata.json)
+          docker buildx imagetools inspect ghcr.io/thingspanel/thingspanel-device-connector-imou@$digest --raw > image-index.json
           for arch in amd64 arm64; do
-            docker pull --platform linux/$arch ghcr.io/thingspanel/thingspanel-device-connector-imou@$digest
-            docker tag ghcr.io/thingspanel/thingspanel-device-connector-imou@$digest imou-offline:$arch
-            test "$(docker image inspect imou-offline:$arch --format '{{.Architecture}}')" = "$arch"
-            docker image inspect imou-offline:$arch --format '{"id":{{json .Id}},"architecture":{{json .Architecture}},"os":{{json .Os}}}' > image-$arch.json
-            docker save imou-offline:$arch | gzip -1 > imou-0.1.1-linux-$arch.tar.gz
+            manifest=$(jq -r --arg arch "$arch" '.manifests | map(select(.platform.os == "linux" and .platform.architecture == $arch)) | if length == 1 then .[0].digest else error("unexpected platform manifest count") end' image-index.json)
+            docker pull --platform linux/$arch ghcr.io/thingspanel/thingspanel-device-connector-imou@$manifest
+            docker tag ghcr.io/thingspanel/thingspanel-device-connector-imou@$manifest imou-offline:0.1.1-$arch
+            test "$(docker image inspect imou-offline:0.1.1-$arch --format '{{.Architecture}}')" = "$arch"
+            docker image inspect imou-offline:0.1.1-$arch --format '{"id":{{json .Id}},"architecture":{{json .Architecture}},"os":{{json .Os}}}' > image-$arch.json
+            docker save imou-offline:0.1.1-$arch | gzip -1 > imou-0.1.1-linux-$arch.tar.gz
           done
           sha256sum imou-0.1.1-linux-*.tar.gz > SHA256SUMS
       - name: Non-root read-only container smoke test
@@ -62,7 +64,7 @@ jobs:
             sleep 2
           done
           test "$(jq -r .serviceIdentifier health.json)" = imou
-          test "$(docker exec imou-ci id -u)" = 10001
+          test "$(docker exec imou-ci id -u)" = 65534
           docker exec imou-ci test -s /usr/share/licenses/imou/dependencies/sdk-LICENSE
           docker exec imou-ci grep -q fa39f24ea7bdcbe781029ec515713e7804250134 /usr/share/licenses/imou/dependencies/sdk-LICENSE_SCOPE.md
           docker exec imou-ci sha256sum /usr/share/licenses/imou/dependencies/sdk-LICENSE /usr/share/licenses/imou/dependencies/sdk-LICENSE_SCOPE.md > sdk-license-in-image.txt
@@ -81,6 +83,7 @@ jobs:
           path: |
             image-metadata.json
             image-inspect.txt
+            image-index.json
             package-visibility.json
             health.json
             health-after-restart.json

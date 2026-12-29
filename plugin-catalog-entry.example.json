@@ -34,5 +34,12 @@
   },
   "identity": {
     "token_env": "TP_PLUGIN_RUNTIME_TOKEN"
-  }
+  },
+  "volumes": [
+    {
+      "key": "imou-state",
+      "destination": "/state",
+      "mode": "rw"
+    }
+  ]
 }
