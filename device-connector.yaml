@@ -6,7 +6,7 @@ metadata:
   connectorKey: imou
   version: "0.1.1"
 spec:
-  image: ghcr.io/thingspanel/thingspanel-device-connector-imou@sha256:6bc35264e7871d5e6f824226c0bb682950752bc1cf721db55a8cb7b68a6355c9
+  image: ghcr.io/thingspanel/thingspanel-device-connector-imou@sha256:a31719036995198807e5a33862ecfb95a890b03ad72c7587e9acfbaf58eeaaf4
   httpPort: 9001
   healthCheckPath: /health
   mqttTopicPrefix: "plugin/imou/"

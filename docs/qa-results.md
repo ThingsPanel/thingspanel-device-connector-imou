@@ -49,3 +49,16 @@
 ## 操作说明
 
 Docker daemon 断开后曾短暂尝试打开 OrbStack 应用诊断；后来 daemon 恢复可连接后才新建专属验收项目。没有更改全局 Docker context，既有平台容器、数据卷和共享签名材料未作为本轮写入目标。专属验收数据卷与私有证据保留，验收完成后停止该项目容器。
+
+
+## 0.1.1 许可与发布镜像跟进结论
+
+前述0.1.0为历史结果。SDK许可已由官方固定提交的 LICENSE_SCOPE.md 明确追溯覆盖v1.1.0；原有“公开授权不明”阻塞已解除，原创MIT源码现已公开，依赖许可与范围声明均随镜像附带。
+
+最终镜像固定索引 `sha256:a31719036995198807e5a33862ecfb95a890b03ad72c7587e9acfbaf58eeaaf4`，CI52419369952全部通过。USER与/state owner为65534，运行配置labels为空，来源元数据在OCI索引/证明中；没有覆盖原0.1.0制品。公开离线包可先导入安装主机，不要求给Agent传registry密码。
+
+最终实际发布镜像config `sha256:8fb96bde4fad6300cb849fe608f3481c6d5fd6651b793f84f11c697d8dcf699c` 经最新正式Agent v1.0.11的独立临时签名/信任根/状态安装，prepare/grant/activate、生产入口health与统一imou托管身份启动对账均通过。当前正式Agent仍忽略catalog volumes，实际Mounts=[]、/state写入只读，故告警持久化自动安装未通过，需维护方升级正式Agent；不能把基本安装健康称为全部安装能力通过。
+
+同一发布镜像用正常CA校验的隔离TLS云模拟（不改生产代码或域名）并挂专属状态卷，已完成TK1002刷新、按需HLS/no-store、正式平台发现/绑定、真实MQTT/API读回、手动确认及失败重试、Docker重启后的hash账本去重、删除/解绑拒绝，全部通过。SDK 1.1.0 的未绑定错误HTTP500已按真实行为记录，并未把HTTP500当成功。真实乐橙账号/硬件和真实视频仍未测。
+
+详见 [生产镜像回归](published-image-regression.md)、[签名安装](signed-install-acceptance.md) 和 [待审更新条件](pending-submission-update.md)。旧0.1.0回执仍待独立审核方退回后才能正常投稿新版，未重复投稿或自审。

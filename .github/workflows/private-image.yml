@@ -68,7 +68,7 @@ jobs:
           done
           test "$(jq -r .serviceIdentifier health.json)" = imou
           test "$(docker exec imou-ci id -u)" = 65534
-          docker image inspect ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1-agent --format '{{json .Config.Labels}}' | jq -e '(. // {}) | length == 0' 
+          docker image inspect ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1-agent --format '{{json .Config}}' | jq -e '(.Labels // {}) | length == 0'
           docker exec imou-ci test -s /usr/share/licenses/imou/dependencies/sdk-LICENSE
           docker exec imou-ci grep -q fa39f24ea7bdcbe781029ec515713e7804250134 /usr/share/licenses/imou/dependencies/sdk-LICENSE_SCOPE.md
           docker exec imou-ci sha256sum /usr/share/licenses/imou/dependencies/sdk-LICENSE /usr/share/licenses/imou/dependencies/sdk-LICENSE_SCOPE.md > sdk-license-in-image.txt

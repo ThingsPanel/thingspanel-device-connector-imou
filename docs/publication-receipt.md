@@ -17,3 +17,12 @@
 行业声明使用现有 API 能接受的公开用途资料。当前插件投稿 schema 仅有 `category`，没有行业字段；门户行业筛选使用维护方的目录映射。安防消防筛选中的具体展示需资源中心维护方在审核/上架时核对，不能将本次 device 投稿说成已验证该公开筛选页。
 
 完整请求、脱敏回执及镜像证据保留 `.local/release/`；私有登录、MQTT voucher 和真实测试账号文件均没有提交。
+
+
+## 0.1.1 正常修订材料
+
+0.1.0旧回执及其原始image/manifest保持不变。后续已取得SDK明确追溯授权，并补齐镜像许可、UID65534状态目录和正式Agent允许的运行元数据，形成独立0.1.1-agent制品：`ghcr.io/thingspanel/thingspanel-device-connector-imou@sha256:a31719036995198807e5a33862ecfb95a890b03ad72c7587e9acfbaf58eeaaf4`。
+
+新版请求位于本地 `.local/followup/release/submission-0.1.1.json`，本地schema预检通过；该文件不包含账号、运行身份或厂商凭据。当前没有0.1.1投稿回执，旧0.1.0仍pending时不能新投。请独立审核方正常退回旧回执，备注“修订SDK许可随包材料、运行UID及安装器兼容元数据”；投稿者读回rejected并确认无其他pending/approved后，再用submit_plugin提交新版本，保留旧回执历史。若已approved则按更高版本更新流程处理，不能原位改旧镜像。
+
+详见 [正常修订流程与源码依据](pending-submission-update.md)。本轮没有调用任何审批/驳回或管理员绕过接口。真实乐橙账号和硬件仍未验收；当前正式Agent的告警持久卷能力仍是独立限制。
