@@ -1,0 +1,27 @@
+apiVersion: device-connector/v1alpha1
+kind: DeviceConnectorManifest
+metadata:
+  name: imou
+  displayName: "乐橙云接入"
+  connectorKey: imou
+  version: "0.1.0"
+spec:
+  image: thingspanel-device-connector-imou:0.1.0
+  httpPort: 9001
+  healthCheckPath: /health
+  mqttTopicPrefix: "plugin/imou/"
+  deviceTypeSupport: gateway
+  httpCallbacksEnabled: true
+  additionalInfo:
+    integration_kind: service_access
+    supported_modes: [imou_cloud]
+    persistent_state_required_for_alarms: /state
+  envVars:
+    LOG_LEVEL: "info"
+    IMOU_STATE_DIR: "/state"
+    SERVICE_SYNC_INTERVAL: "60s"
+  resources:
+    cpuRequest: "100m"
+    memoryRequest: "64Mi"
+    cpuLimit: "500m"
+    memoryLimit: "256Mi"

@@ -1,0 +1,64 @@
+name: Verify and publish private image
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  verify-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Test with race detector
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src golang:1.26 sh -c 'go test -race ./... && go vet ./...'
+      - name: Check private repository and package scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY --jq .private)" = true
+          if visibility=$(gh api orgs/ThingsPanel/packages/container/thingspanel-device-connector-imou --jq .visibility 2>package-check.err); then
+            test "$visibility" = private
+          else
+            grep -q 'HTTP 404' package-check.err
+          fi
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+      - name: Login, build and push internal image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --platform linux/amd64,linux/arm64 --tag ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.0 --label org.opencontainers.image.source=https://github.com/ThingsPanel/thingspanel-device-connector-imou --label org.opencontainers.image.revision="$GITHUB_SHA" --provenance=true --sbom=true --metadata-file image-metadata.json --push .
+          gh api orgs/ThingsPanel/packages/container/thingspanel-device-connector-imou --jq '{name,visibility,package_type}' > package-visibility.json
+          test "$(jq -r .visibility package-visibility.json)" = private
+          docker buildx imagetools inspect ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.0 > image-inspect.txt
+      - name: Non-root read-only container smoke test
+        run: |
+          docker pull ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.0
+          docker run -d --name imou-ci --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=16m --network none -e CONNECTOR_SERVICE_IDENTIFIER=imou -e CONNECTOR_INSTANCE_ID=imou-ci ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.0
+          for attempt in 1 2 3 4 5; do
+            if docker exec imou-ci wget -qO- http://127.0.0.1:9001/health > health.json; then break; fi
+            sleep 2
+          done
+          test "$(jq -r .serviceIdentifier health.json)" = imou
+          test "$(docker exec imou-ci id -u)" = 10001
+          docker restart imou-ci
+          for attempt in 1 2 3 4 5; do
+            if docker exec imou-ci wget -qO- http://127.0.0.1:9001/health > health-after-restart.json; then break; fi
+            sleep 2
+          done
+          test "$(jq -r .serviceIdentifier health-after-restart.json)" = imou
+          docker logs imou-ci > container-smoke.log 2>&1
+          docker stop imou-ci
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: imou-private-image-evidence
+          path: |
+            image-metadata.json
+            image-inspect.txt
+            package-visibility.json
+            health.json
+            health-after-restart.json
+            container-smoke.log

@@ -1,0 +1,38 @@
+{
+  "id": "imou",
+  "version": "0.1.0",
+  "kind": "service",
+  "description": "乐橙云设备通道、按需 HLS 与消息通道告警",
+  "image_id": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "image_platform": "linux/arm64",
+  "entrypoint": "/app/connector",
+  "args": [],
+  "env": [
+    "CONNECTOR_SERVICE_IDENTIFIER=imou",
+    "CONNECTOR_INSTANCE_ID=imou-1",
+    "THINGSPANEL_BACKEND_URL=http://backend:9999",
+    "TP_MQTT_BROKER=tcp://mosquitto:1883",
+    "IMOU_STATE_DIR=/state"
+  ],
+  "health": {
+    "port": 9001,
+    "path": "/health"
+  },
+  "platform": {
+    "binding": "none",
+    "service_identifier": "imou",
+    "http_port": 9001,
+    "service_plugin": {
+      "name": "乐橙云接入",
+      "service_type": 2,
+      "description": "乐橙云设备通道、按需 HLS 与消息通道告警",
+      "config": {
+        "sub_topic_prefix": "plugin/imou/",
+        "http_address": "{alias}:{http_port}"
+      }
+    }
+  },
+  "identity": {
+    "token_env": "TP_PLUGIN_RUNTIME_TOKEN"
+  }
+}
