@@ -10,18 +10,25 @@
 | Go vet | 通过 | `go vet ./...`，无诊断，日志见 `.local/qa/logs/go-vet.log` |
 | Linux amd64 构建 | 通过 | `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build`，产物和 SHA-256 在 `.local/qa/bin/` |
 | Linux arm64 构建 | 通过 | `CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build`，产物和 SHA-256 在 `.local/qa/bin/` |
-| 本机 MQTT 告警消费 | 通过 | 主代理在独立本机 Mosquitto 上完成 QoS 1 投递、失败不提交消费位置、pending 同批重试、重建消费者并读回磁盘状态后的去重和解绑不提交。记录在 `.local/root-mqtt/test-result.log`。这是合成云消息与本机 broker 测试，不代表真实云或平台读回。 |
+| 本机 MQTT 告警消费 | 通过 | 独立本机 Mosquitto 上完成 QoS 1 投递、失败不提交消费位置、pending 同批重试、重建消费者并读回磁盘状态后的去重和解绑不提交。记录在 `.local/root-mqtt/test-result.log`。这是合成云消息与本机 broker 测试，不代表真实云或平台读回。 |
 | 同类许可核验 | 通过 | GitHub License API 显示 `Imou-OpenPlatform/Imou-Home-Assistant` 和 `user2684/imouapi` 均为 MIT，见 `docs/license-evidence.md` |
 | SDK 固定版本许可比对 | 未获公开许可结论 | 当前 GitHub main 为 Apache-2.0，但 v1.1.0 tag 没有许可文件，且构建源码哈希与 main 不完全相同。本任务用户授权仅作为本插件内部私有依赖和镜像的依据，仓库和镜像维持私有。哈希证据在 `.local/license-evidence/sdk-main/`。 |
 
-## 未执行或受阻
+## 容器与平台最终验收
 
-| 检查项 | 状态 | 原因与影响 |
+本地 Docker 初次构建时不可连接，随后恢复。最终结论如下：
+
+| 检查项 | 状态 | 证据与边界 |
 | --- | --- | --- |
-| 本机 Docker 镜像构建和容器启动 | 未执行 | 构建命令时 Docker Engine socket `unix:///Users/junhong/.orbstack/run/docker.sock` 不可连接；随后只读检查发现 OrbStack、Docker Desktop 和 default context 均不可连接。未创建本次测试容器、网络或卷。 |
-| 独立 community Compose 平台副本 | 未执行 | 现有可复用 v1.4.9 社区组装材料为 `/Volumes/KIOXIA/code/tp-batch1/release/official-v149-smoke/install/docker-compose.yml`。因 Docker Engine 不可用，未复制或启动新的 `imou-qa` 平台，现有 CE 实例、卷和签名目录未被修改。 |
-| ThingsPanel 插件安装与平台读回 | 未执行 | 需要新建隔离 CE 平台并运行安装器。当前没有新的平台安装、绑定、设备/告警读回证据。 |
-| 真实 Imou 账户或设备 | 未执行 | 本轮没有使用真实云账户或实体设备。 |
+| 双架构私有镜像 | 通过 | CI 52414611898，amd64/arm64，固定 OCI 索引见 `device-connector.yaml`；包已读回 private，附 SBOM 和来源证明 |
+| 发布镜像容器 | 通过 | CI 实际拉取已发布镜像，UID10001、只读根文件系统、健康检查及重启后健康检查通过 |
+| 本地镜像构建 | 通过 | 同功能源码构建 imou-local:0.1.0，linux/arm64；日志 `.local/release/local-image-build.log` |
+| 独立社区平台 | 通过 | 新建 `imou-qa-01a2bf13` 项目，实际正式 API 注册、身份签发、接入点、发现及绑定通过 |
+| 平台 MQTT 读回 | 通过 | 真实 broker/后端 API 读回合成告警；重启去重、解绑通知和即时播放地址禁缓存通过，详见 [平台验收](platform-acceptance.md) |
+| Agent 签名安装 | 未执行 | 没有修改共享签名目录；平台验收使用正式服务注册及绑定 API，未冒充 Agent 签名安装成功 |
+| 真实 Imou 账号与设备 | 未执行 | 云侧为独立合成驱动，不代表乐橙消息通道、真实 HLS 解码或实机验证 |
+
+平台验收驱动只在 `.local/platform/driver` 的源码副本中注入 fakeCloud，容器挂载该驱动执行；发布镜像的生产入口只做 CI 启动与健康/重启验证，两类证据不能合并为“发布镜像真实云通过”。当前 v1.1.0 SDK 的公开再分发许可仍缺明确依据；镜像和源码保持私有。正式资源中心投稿未发生，缺个人认证及公开许可关口，不能报告已上架。
 
 ## 可复用社区镜像
 
@@ -41,4 +48,4 @@
 
 ## 操作说明
 
-Docker daemon 断开后曾短暂尝试打开 OrbStack 应用以诊断连接。按主代理要求，随后停止等待，没有更改 Docker context、创建容器/卷或重启共享服务。现有服务和签名材料均未作为本轮写入目标。
+Docker daemon 断开后曾短暂尝试打开 OrbStack 应用诊断；后来 daemon 恢复可连接后才新建专属验收项目。没有更改全局 Docker context，既有平台容器、数据卷和共享签名材料未作为本轮写入目标。专属验收数据卷与私有证据保留，验收完成后停止该项目容器。
