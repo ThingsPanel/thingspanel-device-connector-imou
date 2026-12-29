@@ -35,10 +35,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker buildx build --platform linux/amd64,linux/arm64 --tag ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1 --label org.opencontainers.image.source=https://github.com/ThingsPanel/thingspanel-device-connector-imou --label org.opencontainers.image.revision="$GITHUB_SHA" --provenance=true --sbom=true --metadata-file image-metadata.json --push .
+          docker buildx build --platform linux/amd64,linux/arm64 --tag ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1-agent --annotation index:org.opencontainers.image.source=https://github.com/ThingsPanel/thingspanel-device-connector-imou --annotation index:org.opencontainers.image.revision="$GITHUB_SHA" --provenance=true --sbom=true --metadata-file image-metadata.json --push .
           gh api orgs/ThingsPanel/packages/container/thingspanel-device-connector-imou --jq '{name,visibility,package_type}' > package-visibility.json
           test "$(jq -r .visibility package-visibility.json)" = private
-          docker buildx imagetools inspect ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1 > image-inspect.txt
+          docker buildx imagetools inspect ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1-agent > image-inspect.txt
       - name: Export licensed offline images
         env:
           GH_TOKEN: ${{ github.token }}
@@ -50,21 +50,25 @@ jobs:
             docker pull --platform linux/$arch ghcr.io/thingspanel/thingspanel-device-connector-imou@$manifest
             docker tag ghcr.io/thingspanel/thingspanel-device-connector-imou@$manifest imou-offline:0.1.1-$arch
             test "$(docker image inspect imou-offline:0.1.1-$arch --format '{{.Architecture}}')" = "$arch"
-            docker image inspect imou-offline:0.1.1-$arch --format '{"id":{{json .Id}},"architecture":{{json .Architecture}},"os":{{json .Os}}}' > image-$arch.json
+            docker buildx imagetools inspect ghcr.io/thingspanel/thingspanel-device-connector-imou@$manifest --raw > platform-manifest-$arch.json
+            config_digest=$(jq -r '.config.digest' platform-manifest-$arch.json)
+            engine_id=$(docker image inspect imou-offline:0.1.1-$arch --format '{{.Id}}')
+            jq -n --arg engine "$engine_id" --arg config "$config_digest" --arg manifest "$manifest" --arg arch "$arch" '{ci_engine_inspect_id:$engine,image_config_digest:$config,registry_platform_manifest:$manifest,architecture:$arch,os:"linux"}' > image-$arch.json
             docker save imou-offline:0.1.1-$arch | gzip -1 > imou-0.1.1-linux-$arch.tar.gz
           done
           sha256sum imou-0.1.1-linux-*.tar.gz > SHA256SUMS
       - name: Non-root read-only container smoke test
         run: |
-          docker pull ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1
-          docker pull --platform linux/amd64 ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1
-          docker run -d --name imou-ci --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=16m --network none -e CONNECTOR_SERVICE_IDENTIFIER=imou -e CONNECTOR_INSTANCE_ID=imou-ci ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1
+          docker pull ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1-agent
+          docker pull --platform linux/amd64 ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1-agent
+          docker run -d --name imou-ci --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=16m --network none -e CONNECTOR_SERVICE_IDENTIFIER=imou -e CONNECTOR_INSTANCE_ID=imou-ci ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1-agent
           for attempt in 1 2 3 4 5; do
             if docker exec imou-ci wget -qO- http://127.0.0.1:9001/health > health.json; then break; fi
             sleep 2
           done
           test "$(jq -r .serviceIdentifier health.json)" = imou
           test "$(docker exec imou-ci id -u)" = 65534
+          docker image inspect ghcr.io/thingspanel/thingspanel-device-connector-imou:0.1.1-agent --format '{{json .Config.Labels}}' | jq -e '(. // {}) | length == 0' 
           docker exec imou-ci test -s /usr/share/licenses/imou/dependencies/sdk-LICENSE
           docker exec imou-ci grep -q fa39f24ea7bdcbe781029ec515713e7804250134 /usr/share/licenses/imou/dependencies/sdk-LICENSE_SCOPE.md
           docker exec imou-ci sha256sum /usr/share/licenses/imou/dependencies/sdk-LICENSE /usr/share/licenses/imou/dependencies/sdk-LICENSE_SCOPE.md > sdk-license-in-image.txt
@@ -91,6 +95,8 @@ jobs:
             sdk-license-in-image.txt
             image-amd64.json
             image-arm64.json
+            platform-manifest-amd64.json
+            platform-manifest-arm64.json
             imou-0.1.1-linux-amd64.tar.gz
             imou-0.1.1-linux-arm64.tar.gz
             SHA256SUMS
